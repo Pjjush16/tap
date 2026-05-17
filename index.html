@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>按！</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background-color: #FFD60A;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+            touch-action: none;
+            position: relative;
+            flex-direction: column;
+        }
+        
+        body.starry-bg {
+            background-color: rgb(10, 15, 42);
+        }
+        
+        #starfield-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 2s ease;
+        }
+        body.starry-bg #starfield-container {
+            opacity: 1;
+        }
+        
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            opacity: 0;
+            box-shadow: 0 0 4px 2px rgba(255, 255, 255, 0.6);
+        }
+        
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.4; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.3); }
+        }
+        
+        #meteor-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+        
+        .meteor {
+            position: absolute;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 2;
+        }
+        
+        .meteor-head {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 0 12px 4px rgba(255, 255, 255, 0.9);
+            z-index: 2;
+        }
+        
+        .meteor-tail {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            height: 2px;
+            background: linear-gradient(to right, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.4), transparent);
+            border-radius: 1px;
+            z-index: 1;
+        }
+        
+        #counter-wrapper {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        #counter {
+            font-size: 6vw;
+            font-weight: 500;
+            color: #FFFFFF;
+            pointer-events: none;
+            transition: font-size 0.2s;
+            text-shadow: 0 0 10px rgba(0,0,0,0.3);
+            text-align: center;
+            white-space: pre-wrap;
+            word-break: keep-all;
+            max-width: 90vw;
+            line-height: 1.3;
+            font-family: 'Courier New', 'SF Mono', monospace;
+            letter-spacing: 2px;
+        }
+        
+        #subtitle {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.45);
+            pointer-events: none;
+            text-align: center;
+            max-width: 85vw;
+            font-weight: 300;
+            letter-spacing: 1.5px;
+            transition: opacity 0.3s;
+            min-height: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+            font-style: italic;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        #counter.typing::after {
+            content: '|';
+            animation: blink 0.8s infinite;
+            font-weight: 300;
+            margin-left: 4px;
+        }
+        
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(0);
+            animation: ripple-anim 0.55s linear;
+            pointer-events: none;
+            z-index: 8;
+        }
+        @keyframes ripple-anim {
+            to { transform: scale(4); opacity: 0; }
+        }
+        
+        .achievement-toast {
+            position: fixed;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.9);
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(20px);
+            border-radius: 60px;
+            padding: 12px 24px;
+            color: #FFD966;
+            font-weight: 600;
+            font-size: 18px;
+            letter-spacing: 1px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+            z-index: 20;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.2s, transform 0.25s cubic-bezier(0.34, 1.2, 0.64, 1);
+            pointer-events: none;
+            border: 1px solid rgba(255,215,0,0.6);
+            max-width: 80vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .achievement-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+        
+        #menu-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            letter-spacing: 2px;
+            color: #FFFFFF;
+            cursor: pointer;
+            z-index: 10;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(15px);
+            transition: transform 0.2s, background 0.2s;
+        }
+        #menu-btn:active { transform: scale(0.9); background: rgba(255, 255, 255, 0.4); }
+        
+        #settings-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            z-index: 15;
+            display: none;
+            justify-content: center;
+            align-items: flex-end;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #settings-overlay.active { display: flex; opacity: 1; }
+        
+        #settings-panel {
+            width: 90%;
+            max-width: 380px;
+            border-radius: 24px;
+            padding: 25px;
+            box-sizing: border-box;
+            margin-bottom: 30px;
+            background: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(25px);
+            transform: translateY(100px);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #settings-overlay.active #settings-panel { transform: translateY(0); }
+        
+        .setting-item { margin-bottom: 20px; }
+        .setting-label { display: block; font-size: 14px; color: #333; font-weight: 600; margin-bottom: 12px; }
+        
+        .color-options { display: flex; gap: 12px; flex-wrap: wrap; }
+        .color-dot {
+            width: 35px; height: 35px; border-radius: 50%;
+            cursor: pointer; border: 2px solid rgba(255,255,255,0.5);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        .color-dot.active { border-color: #333; transform: scale(1.15); }
+        .color-dot.star-option {
+            background: linear-gradient(135deg, #0a0f2a, #1a1f4e);
+            border: 2px solid gold;
+        }
+        
+        input[type="range"] { width: 100%; accent-color: #333; height: 4px; }
+        
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 15px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .toggle-switch.active { background: #34C759; }
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+        }
+        .toggle-switch.active::after { transform: translateX(20px); }
+        
+        .setting-row { display: flex; justify-content: space-between; align-items: center; }
+        
+        .close-btn {
+            width: 100%; padding: 14px;
+            background: rgba(255, 255, 255, 0.5);
+            border: none;
+            border-radius: 16px; font-size: 16px; font-weight: 600;
+            color: #333; cursor: pointer;
+            transition: background 0.2s;
+        }
+        .close-btn:active { background: rgba(255, 255, 255, 0.8); }
+    </style>
+</head>
+<body>
+
+    <div id="starfield-container"></div>
+    <div id="meteor-container"></div>
+
+    <div id="counter-wrapper">
+        <div id="counter">0</div>
+        <div id="subtitle"></div>
+    </div>
+    
+    <div id="menu-btn">•••</div>
+
+    <div id="settings-overlay">
+        <div id="settings-panel">
+            <div class="setting-item">
+                <span class="setting-label">背景颜色</span>
+                <div class="color-options" id="color-options">
+                    <div class="color-dot" style="background: #FFD60A;" data-color="#FFD60A" data-type="color"></div>
+                    <div class="color-dot" style="background: #007AFF;" data-color="#007AFF" data-type="color"></div>
+                    <div class="color-dot" style="background: #34C759;" data-color="#34C759" data-type="color"></div>
+                    <div class="color-dot" style="background: #FF3B30;" data-color="#FF3B30" data-type="color"></div>
+                    <div class="color-dot" style="background: #1C1C1E;" data-color="#1C1C1E" data-type="color"></div>
+                    <div class="color-dot star-option" id="star-bg-option" style="display: none;" data-type="star" data-color="star">✨</div>
+                </div>
+            </div>
+            <div class="setting-item">
+                <span class="setting-label">字号大小</span>
+                <input type="range" id="font-size-slider" min="8" max="20" value="6">
+            </div>
+            <div class="setting-item">
+                <div class="setting-row">
+                    <span class="setting-label" style="margin-bottom: 0;">按键音效</span>
+                    <div class="toggle-switch" id="sound-toggle"></div>
+                </div>
+            </div>
+            <div class="setting-item">
+                <div class="setting-row">
+                    <span class="setting-label" style="margin-bottom: 0;">震动</span>
+                    <div class="toggle-switch" id="vibration-toggle"></div>
+                </div>
+            </div>
+            <button class="close-btn" id="close-settings">完成</button>
+        </div>
+    </div>
+
+    <div id="achievement-toast" class="achievement-toast">🏆 成就解锁</div>
+
+    <script>
+        const COSMIC_MUSIC_FILE = "histheme.aac";
+        const COSMIC_PHRASE = "the answer to life the universe and everything";
+        
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playMuyuSound() {
+            if (!clickSoundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.08);
+            gain.gain.setValueAtTime(0.6, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playAchievementChime() {
+            if (!clickSoundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.12);
+            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        }
+        
+        // ========== 星空音乐播放器（绑定用户点击） ==========
+        let starMusicAudio = null;
+        let starMusicPlaying = false;
+        let starMusicPending = false; // 标记是否等待用户点击来触发播放
+        
+        function tryPlayStarMusic() {
+            // 如果已经在播放，不再操作
+            if (starMusicPlaying && starMusicAudio && !starMusicAudio.paused) {
+                return;
+            }
+            
+            // 如果不在星空模式下，不播放
+            if (!document.body.classList.contains('starry-bg')) {
+                return;
+            }
+            
+            // 创建或恢复音频
+            if (!starMusicAudio) {
+                starMusicAudio = new Audio(COSMIC_MUSIC_FILE);
+                starMusicAudio.volume = 1.0;
+                starMusicAudio.loop = true;
+            }
+            
+            // 尝试播放
+            const playPromise = starMusicAudio.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    starMusicPlaying = true;
+                    starMusicPending = false;
+                }).catch(() => {
+                    // 播放失败，标记为等待用户交互
+                    starMusicPending = true;
+                    starMusicPlaying = false;
+                });
+            }
+        }
+        
+        function stopStarMusic() {
+            if (starMusicAudio) {
+                starMusicAudio.pause();
+                starMusicAudio = null;
+            }
+            starMusicPlaying = false;
+            starMusicPending = false;
+        }
+        
+        // 用户点击时尝试恢复播放
+        function resumeStarMusicOnInteraction() {
+            if (starMusicPending && document.body.classList.contains('starry-bg')) {
+                tryPlayStarMusic();
+            }
+        }
+        
+        // ========== 星空生成 ==========
+        function generateStars() {
+            const container = document.getElementById('starfield-container');
+            container.innerHTML = '';
+            const w = window.innerWidth, h = window.innerHeight;
+            const n = Math.floor((w * h) / 8000) + 30;
+            
+            for (let i = 0; i < n; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const size = Math.random() * 3 + 1;
+                const x = Math.random() * w;
+                const y = Math.random() * h;
+                const baseOpacity = Math.random() * 0.6 + 0.4;
+                const twinkleDuration = Math.random() * 3 + 2;
+                const appearDelay = Math.random() * 2;
+                const glowSize = size * 2;
+                
+                star.style.cssText = `
+                    width: ${size}px; height: ${size}px;
+                    left: ${x}px; top: ${y}px;
+                    box-shadow: 0 0 ${glowSize}px ${size}px rgba(255, 255, 255, 0.6);
+                    opacity: 0;
+                    transform: scale(0.5);
+                `;
+                
+                const fadeInStart = performance.now() + appearDelay * 1000;
+                
+                function animateStar(timestamp) {
+                    if (!star.parentNode) return;
+                    if (timestamp < fadeInStart) {
+                        requestAnimationFrame(animateStar);
+                        return;
+                    }
+                    const p = Math.min(1, (timestamp - fadeInStart) / 1500);
+                    star.style.opacity = (baseOpacity * p).toString();
+                    star.style.transform = `scale(${0.5 + 0.5 * p})`;
+                    if (p < 1) {
+                        requestAnimationFrame(animateStar);
+                    } else {
+                        star.style.opacity = baseOpacity.toString();
+                        star.style.transform = 'scale(1)';
+                        startTwinkle(star, baseOpacity, twinkleDuration);
+                    }
+                }
+                requestAnimationFrame(animateStar);
+                container.appendChild(star);
+            }
+        }
+        
+        function startTwinkle(element, baseOpacity, duration) {
+            let phase = 0;
+            const twinkleInterval = setInterval(() => {
+                if (!element.parentNode) { clearInterval(twinkleInterval); return; }
+                phase += 0.05;
+                const o = baseOpacity + (1 - baseOpacity) * Math.abs(Math.sin(phase * Math.PI));
+                const s = 1 + 0.3 * Math.abs(Math.sin(phase * Math.PI));
+                element.style.opacity = o.toString();
+                element.style.transform = `scale(${s})`;
+            }, duration * 10);
+        }
+        
+        let meteorInterval = null;
+        function createMeteor() {
+            if (!document.body.classList.contains('starry-bg')) return;
+            const container = document.getElementById('meteor-container');
+            const meteor = document.createElement('div');
+            meteor.className = 'meteor';
+            
+            const w = window.innerWidth, h = window.innerHeight;
+            const sx = w * 0.5 + Math.random() * w * 0.5;
+            const sy = Math.random() * h * 0.3;
+            const tx = -(200 + Math.random() * 400);
+            const ty = 150 + Math.random() * 300;
+            const tl = 80 + Math.random() * 120;
+            const angle = Math.atan2(ty, tx) * (180 / Math.PI) + 180;
+            const duration = 1500 + Math.random() * 2000;
+            
+            meteor.style.cssText = `left:${sx}px;top:${sy}px;opacity:0;`;
+            
+            const head = document.createElement('div'); head.className = 'meteor-head';
+            const tail = document.createElement('div'); tail.className = 'meteor-tail';
+            tail.style.width = `${tl}px`; tail.style.transform = `rotate(${angle}deg)`;
+            meteor.appendChild(tail); meteor.appendChild(head);
+            container.appendChild(meteor);
+            
+            const startTime = performance.now();
+            function animateMeteor(timestamp) {
+                if (!meteor.parentNode) return;
+                const p = (timestamp - startTime) / duration;
+                if (p >= 1) { meteor.remove(); return; }
+                const x = tx * p, y = ty * p;
+                let o, s;
+                if (p < 0.05) { o = p/0.05; s = 0.8+0.2*(p/0.05); }
+                else if (p < 0.15) { o = 1; s = 1+0.2*((p-0.05)/0.1); }
+                else if (p < 0.5) { o = 0.9; s = 1; }
+                else { o = 0.9*(1-(p-0.5)/0.5); s = 0.4+0.6*(1-(p-0.5)/0.5); }
+                meteor.style.opacity = o.toString();
+                meteor.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+                requestAnimationFrame(animateMeteor);
+            }
+            requestAnimationFrame(animateMeteor);
+        }
+        
+        function startMeteors() {
+            stopMeteors();
+            meteorInterval = setInterval(() => createMeteor(), 2000 + Math.random() * 3000);
+            setTimeout(() => createMeteor(), 500);
+        }
+        function stopMeteors() {
+            if (meteorInterval) { clearInterval(meteorInterval); meteorInterval = null; }
+            document.getElementById('meteor-container').innerHTML = '';
+        }
+        
+        // ========== 物理学含义小字 ==========
+        const physicsSubtitles = {
+            0:"真空零点能",1:"单位电荷 · e",2:"电子自旋态 · ±½",3:"夸克色荷 · RGB",4:"时空维度 · 3+1",
+            5:"弦理论 · 五种超弦",6:"六种夸克味",7:"七大基本单位 · SI",8:"八重道 · 强子分类",9:"九大行星",
+            10:"时空维度上限 · M理论",11:"十一维超引力",12:"十二费米子场",13:"精细结构常数倒数≈137",
+            14:"碳-14半衰期",15:"质子质量≈938MeV",16:"氧原子量",17:"氯原子量",18:"水分子量",19:"钾原子序数",
+            20:"钙原子序数",21:"希格斯场",22:"钛原子序数",23:"阿伏伽德罗常数",24:"铬原子序数",25:"锰原子序数",
+            26:"铁·恒星终点",27:"钴-60·γ射线",28:"镍·最稳定核素",29:"铜原子序数",30:"锌原子序数",
+            31:"镓·熔点29.76°C",32:"锗原子序数",33:"砷原子序数",34:"硒原子序数",35:"溴原子序数",
+            36:"氪原子序数",37:"铷原子钟",38:"锶原子钟",39:"钇超导体",40:"锆原子序数",41:"铌超导体",
+            42:"生命宇宙一切的答案",43:"锝·人造元素",44:"钌原子序数",45:"铑原子序数",46:"钯原子序数",
+            47:"银原子序数",48:"镉原子序数",49:"铟原子序数",50:"锡超导",51:"锑原子序数",52:"碲原子序数",
+            53:"碘原子序数",54:"氙原子序数",55:"铯原子钟·秒定义",56:"钡原子序数",57:"镧系之始",
+            58:"铈原子序数",59:"镨原子序数",60:"钕磁铁",61:"钷·放射性",62:"钐原子序数",63:"铕荧光粉",
+            64:"钆·MRI造影",65:"铽·荧光粉",66:"镝原子序数",67:"钬·激光晶体",68:"铒·光纤放大",
+            69:"铥·稀有稀土",70:"镱原子钟",71:"镥原子序数",72:"铪原子序数",73:"钽电容",74:"钨·熔点3422°C",
+            75:"铼·火箭喷嘴",76:"锇·最密元素",77:"铱·恐龙灭绝层",78:"铂催化",79:"金·Au",80:"汞·液态金属",
+            81:"铊·毒药",82:"铅·稳定岛终点",83:"铋·最重稳定核",84:"钋·居里夫人",85:"砹·最稀有",
+            86:"氡·放射性气体",87:"钫·最不稳定",88:"镭·居里发现",89:"锕系之始",90:"钍熔盐堆",
+            91:"镤原子序数",92:"铀·最后天然元素",93:"镎·超铀之始",94:"钚·核武器",95:"镅·烟雾探测",
+            96:"锔·居里命名",97:"锫原子序数",98:"锎·中子源",99:"锿·爱因斯坦",100:"镄·费米命名",
+            137:"精细结构常数α⁻¹",200:"双百",238:"铀-238半衰期",256:"2⁸·信息之基",273:"绝对零度·-273°C",
+            299:"光速≈299792km/s",300:"光速≈3×10⁸m/s",314:"π×100",360:"圆之度",365:"地球公转·天",
+            400:"太阳直径",420:"4.20",500:"可见光波长",512:"2⁹",666:"666",777:"777",888:"888",
+            1000:"千·kilo",1024:"2¹⁰·KiB",1370:"太阳常数W/m²",1440:"一日分钟",2000:"两千",2048:"2¹¹",
+            2731:"绝对零度×10",2997:"光速近似",3000:"三千米",3141:"π×1000",3600:"一小时秒",4096:"2¹²",
+            5000:"五千",6666:"6666",7777:"7777",8888:"8888",10000:"一万",16384:"2¹⁴",20000:"两万",
+            27315:"绝对零度×100",29979:"光速近似",30000:"光秒·3×10⁵km",31415:"π×10000",32768:"2¹⁵",
+            40000:"地球周长",50000:"五万",65535:"16位极值",86400:"一日秒数",100000:"十万",
+            137036:"精细结构α⁻¹",200000:"银河直径光年",273150:"绝对零度×1000",299792:"光速km/s",
+            300000:"光秒·30万km",314159:"π×100000",500000:"五十万",777777:"天选之数",1000000:"百万",
+            2000000:"仙女座距离",2997924:"光速×10",3000000:"三百万",3141592:"π×1000000",5000000:"五百万"
+        };
+        
+        function getSubtitle(count) {
+            if (physicsSubtitles[count]) return physicsSubtitles[count];
+            if (count < 100) return "原子序数区域";
+            if (count < 1000) return "波长尺度";
+            if (count < 10000) return `${(count/1000).toFixed(1)}k`;
+            if (count < 100000) return `${(count/10000).toFixed(1)}万`;
+            if (count < 1000000) return `${(count/100000).toFixed(1)}×10⁵`;
+            return "宇宙尺度";
+        }
+        
+        // ========== 成就系统 ==========
+        const MILESTONES = [1,10,25,42,50,69,88,100,137,200,256,273,299,300,314,360,365,400,420,500,512,666,777,888,1000,1024,1370,1440,2000,2048,2731,2997,3000,3141,3600,4096,5000,6666,7777,8888,10000,16384,20000,27315,29979,30000,31415,32768,40000,50000,65535,86400,100000,137036,200000,273150,299792,300000,314159,500000,777777,1000000,2000000,2997924,3000000,3141592,5000000];
+        
+        const achievementNames = {
+            1:"🌟 宇宙初开·单位电荷",10:"🔰 十维时空·M理论",25:"🎯 弱核力尺度",42:"🌌 生命宇宙一切的答案",
+            50:"🏅 可见光波长",69:"😏 铥·稀有稀土",88:"🎹 镭·居里夫人",100:"💯 镄·费米",
+            137:"⚛️ 精细结构常数",200:"💪 弱核力载体",256:"💾 2⁸·信息之基",273:"❄️ 绝对零度",
+            299:"💡 光速近似",300:"⚡ 光速",314:"π·圆周率",360:"🔄 圆满之度",365:"📅 地球公转",
+            400:"☀️ 太阳直径",420:"🌿 自然之数",500:"🌈 可见光波长",512:"💾 2⁹",666:"😈 野兽之数",
+            777:"🎰 幸运之巅",888:"💰 财富之数",1000:"👑 千·kilo",1024:"💻 2¹⁰",1370:"☀️ 太阳常数",
+            1440:"⏰ 一日分钟",2000:"🏆 两千征途",2048:"🎮 2¹¹",2731:"❄️ 绝对零度×10",2997:"💡 光速精确",
+            3000:"⚡ 三千世界",3141:"π·千倍",3600:"⏳ 一小时秒",4096:"💾 2¹²",5000:"🌟 五千星辰",
+            6666:"😈 四重野兽",7777:"🎰 四重幸运",8888:"💰 四重财富",10000:"👑 万次荣耀",16384:"💾 2¹⁴",
+            20000:"💎 两万大关",27315:"❄️ 绝对零度×100",29979:"💡 光速万分之一",30000:"⚡ 光秒",
+            31415:"π·万倍",32768:"💾 2¹⁵",40000:"🌍 地球周长",50000:"🏆 五万勋绩",65535:"💾 16位极值",
+            86400:"⏰ 一日秒数",100000:"🌟 十万传奇",137036:"⚛️ 精细结构α⁻¹",200000:"🌌 银河直径",
+            273150:"❄️ 绝对零度×1000",299792:"💡 光速",300000:"⚡ 光秒30万km",314159:"π·十万倍",
+            500000:"👑 五十万勋",777777:"🎰 天选之数",1000000:"👑 百万至尊",2000000:"🌌 仙女座距离",
+            2997924:"💡 光速×10",3000000:"💫 三百万次",3141592:"π·百万倍",5000000:"🌟 终极巨无霸"
+        };
+        
+        let unlockedAchievements = new Set();
+        const storedUnlocked = localStorage.getItem('an_achievements');
+        if (storedUnlocked) {
+            try { JSON.parse(storedUnlocked).forEach(v => unlockedAchievements.add(v)); } catch(e) {}
+        }
+        
+        let count = localStorage.getItem('an_count') ? parseInt(localStorage.getItem('an_count')) : 0;
+        const counterElement = document.getElementById('counter');
+        const subtitleElement = document.getElementById('subtitle');
+        const cosmicUnlocked = unlockedAchievements.has(42);
+        
+        function updateDisplay() {
+            if (count === 42 && cosmicUnlocked) {
+                counterElement.innerText = COSMIC_PHRASE;
+                subtitleElement.innerText = "";
+            } else {
+                counterElement.innerText = count;
+                subtitleElement.innerText = getSubtitle(count);
+            }
+        }
+        updateDisplay();
+        
+        if (cosmicUnlocked) {
+            document.body.classList.add('starry-bg');
+            document.body.style.backgroundColor = '';
+            generateStars();
+            startMeteors();
+            tryPlayStarMusic();
+            const so = document.getElementById('star-bg-option');
+            if (so) so.style.display = 'flex';
+        }
+        
+        let cosmicAudio = null;
+        let cosmicVolumeInterval = null;
+        let cosmicBgInterval = null;
+        let cosmicTimeout = null;
+        let cosmicStartColor = null;
+        let isCosmicTransitioning = false;
+        let cosmicAchievementShown = false;
+        
+        function getCurrentBgColor() {
+            return window.getComputedStyle(document.body).backgroundColor;
+        }
+        
+        function stopCosmicTransition(keepStarBg = false) {
+            if (cosmicVolumeInterval) { clearInterval(cosmicVolumeInterval); cosmicVolumeInterval = null; }
+            if (cosmicBgInterval) { clearInterval(cosmicBgInterval); cosmicBgInterval = null; }
+            if (cosmicTimeout) { clearTimeout(cosmicTimeout); cosmicTimeout = null; }
+            if (cosmicAudio) { cosmicAudio.pause(); cosmicAudio = null; }
+            if (!keepStarBg && document.body.classList.contains('starry-bg')) {
+                document.body.classList.remove('starry-bg');
+                stopMeteors();
+                stopStarMusic();
+            }
+            isCosmicTransitioning = false;
+        }
+        
+        let typingInterval = null;
+        function startTypingEffect() {
+            if (typingInterval) clearInterval(typingInterval);
+            counterElement.classList.add('typing');
+            counterElement.innerText = '';
+            subtitleElement.innerText = '';
+            let idx = 0;
+            typingInterval = setInterval(() => {
+                if (idx < COSMIC_PHRASE.length) {
+                    counterElement.innerText += COSMIC_PHRASE[idx]; idx++;
+                } else {
+                    clearInterval(typingInterval); typingInterval = null;
+                    counterElement.classList.remove('typing');
+                }
+            }, 100);
+        }
+        
+        function completeCosmicAchievement() {
+            if (cosmicAchievementShown) return;
+            cosmicAchievementShown = true;
+            unlockedAchievements.add(42);
+            localStorage.setItem('an_achievements', JSON.stringify([...unlockedAchievements]));
+            showAchievementToast("🌌 生命宇宙一切的答案·42", true);
+            playAchievementChime();
+            if (vibrationEnabled && navigator.vibrate) navigator.vibrate([30,50,30]);
+            startTypingEffect();
+            const so = document.getElementById('star-bg-option');
+            if (so) so.style.display = 'flex';
+            document.body.classList.add('starry-bg');
+            document.body.style.backgroundColor = '';
+            generateStars();
+            startMeteors();
+            if (cosmicAudio) { cosmicAudio.pause(); cosmicAudio = null; }
+            tryPlayStarMusic();
+            if (cosmicVolumeInterval) { clearInterval(cosmicVolumeInterval); cosmicVolumeInterval = null; }
+            if (cosmicBgInterval) { clearInterval(cosmicBgInterval); cosmicBgInterval = null; }
+            isCosmicTransitioning = false;
+        }
+        
+        function startCosmicTransition() {
+            if (isCosmicTransitioning) return;
+            isCosmicTransitioning = true;
+            cosmicAchievementShown = false;
+            const startTime = Date.now();
+            const dur = 42000;
+            cosmicStartColor = getCurrentBgColor();
+            
+            try {
+                cosmicAudio = new Audio(COSMIC_MUSIC_FILE);
+                cosmicAudio.volume = 0; cosmicAudio.loop = true;
+                cosmicAudio.play().catch(()=>{});
+                cosmicVolumeInterval = setInterval(() => {
+                    if (!cosmicAudio) return;
+                    cosmicAudio.volume = Math.min(1, (Date.now()-startTime)/dur);
+                    if (cosmicAudio.volume >= 1) { clearInterval(cosmicVolumeInterval); cosmicVolumeInterval = null; }
+                }, 50);
+            } catch(e) {}
+            
+            cosmicBgInterval = setInterval(() => {
+                const p = Math.min(1, (Date.now()-startTime)/dur);
+                const sr = cosmicStartColor.match(/\d+/g).map(Number);
+                const r = Math.round(sr[0]+(10-sr[0])*p);
+                const g = Math.round(sr[1]+(15-sr[1])*p);
+                const b = Math.round(sr[2]+(42-sr[2])*p);
+                document.body.style.backgroundColor = `rgb(${r},${g},${b})`;
+                if (p >= 0.98) { document.body.classList.add('starry-bg'); clearInterval(cosmicBgInterval); }
+            }, 50);
+            
+            cosmicTimeout = setTimeout(() => completeCosmicAchievement(), dur);
+        }
+        
+        function checkAndUnlockAchievements(newCount) {
+            let anyNew = false;
+            for (let m of MILESTONES) {
+                if (newCount >= m && !unlockedAchievements.has(m) && m !== 42) {
+                    unlockedAchievements.add(m); anyNew = true;
+                    const name = achievementNames[m];
+                    if (name) {
+                        showAchievementToast(name, false);
+                        playAchievementChime();
+                        if (vibrationEnabled && navigator.vibrate) navigator.vibrate(40);
+                    }
+                }
+            }
+            if (anyNew) localStorage.setItem('an_achievements', JSON.stringify([...unlockedAchievements]));
+        }
+        
+        let toastTimeout = null;
+        const toastEl = document.getElementById('achievement-toast');
+        function showAchievementToast(msg, isCosmic = false) {
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastEl.innerText = msg;
+            toastEl.classList.remove('show');
+            toastEl.style.background = isCosmic ? "rgba(0,0,0,0.9)" : "rgba(0,0,0,0.85)";
+            toastEl.style.border = isCosmic ? "2px solid #ffaa44" : "1px solid rgba(255,215,0,0.6)";
+            toastEl.style.color = isCosmic ? "#FFE484" : "#FFD966";
+            void toastEl.offsetWidth;
+            toastEl.classList.add('show');
+            toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2600);
+        }
+        
+        function createRipple(x, y) {
+            const r = document.createElement('div');
+            r.classList.add('ripple');
+            const s = Math.max(window.innerWidth, window.innerHeight) * 0.7;
+            r.style.width = r.style.height = `${s}px`;
+            r.style.left = `${x-s/2}px`; r.style.top = `${y-s/2}px`;
+            document.body.appendChild(r);
+            r.addEventListener('animationend', () => r.remove());
+        }
+        
+        let clickSoundEnabled = localStorage.getItem('an_sound') === 'true';
+        let vibrationEnabled = localStorage.getItem('an_vibration') !== 'false';
+        
+        function handleInteraction(x, y) {
+            // 每次点击都尝试恢复星空音乐（如果之前被浏览器阻止）
+            resumeStarMusicOnInteraction();
+            
+            if (typingInterval) return;
+            count++;
+            updateDisplay();
+            localStorage.setItem('an_count', count);
+            createRipple(x, y);
+            if (vibrationEnabled && navigator.vibrate) navigator.vibrate(25);
+            if (clickSoundEnabled) playMuyuSound();
+            
+            if (count >= 43 && isCosmicTransitioning) {
+                stopCosmicTransition(false);
+                document.body.style.backgroundColor = cosmicStartColor || '#FFD60A';
+                updateDisplay();
+            }
+            
+            if (count === 42 && !isCosmicTransitioning && !unlockedAchievements.has(42)) {
+                startCosmicTransition();
+            }
+            
+            checkAndUnlockAchievements(count);
+        }
+        
+        function isInteractiveElement(t) {
+            return t.closest('#settings-panel') || t.id === 'menu-btn';
+        }
+        
+        document.addEventListener('click', e => {
+            if (isInteractiveElement(e.target)) return;
+            handleInteraction(e.clientX, e.clientY);
+        });
+        document.addEventListener('touchstart', e => {
+            if (isInteractiveElement(e.target)) return;
+            e.preventDefault();
+            for (let t of e.changedTouches) handleInteraction(t.clientX, t.clientY);
+        }, { passive: false });
+        
+        const menuBtn = document.getElementById('menu-btn');
+        const overlay = document.getElementById('settings-overlay');
+        const closeBtn = document.getElementById('close-settings');
+        const fontSizeSlider = document.getElementById('font-size-slider');
+        const soundToggle = document.getElementById('sound-toggle');
+        const vibrationToggleEl = document.getElementById('vibration-toggle');
+        
+        const savedFontSize = localStorage.getItem('an_font_size') || '6';
+        counterElement.style.fontSize = `${savedFontSize}vw`;
+        fontSizeSlider.value = savedFontSize;
+        if (clickSoundEnabled) soundToggle.classList.add('active');
+        if (vibrationEnabled) vibrationToggleEl.classList.add('active');
+        
+        function refreshColorActive() {
+            const isStar = document.body.classList.contains('starry-bg');
+            document.querySelectorAll('.color-dot').forEach(d => {
+                if (isStar && d.dataset.type === 'star') d.classList.add('active');
+                else if (!isStar && d.dataset.type === 'color' && d.dataset.color === document.body.style.backgroundColor) d.classList.add('active');
+                else d.classList.remove('active');
+            });
+        }
+        
+        document.querySelectorAll('.color-dot').forEach(d => {
+            d.addEventListener('click', function() {
+                if (this.dataset.type === 'star') {
+                    document.body.classList.add('starry-bg');
+                    document.body.style.backgroundColor = '';
+                    localStorage.setItem('an_bg_mode', 'star');
+                    generateStars(); startMeteors(); tryPlayStarMusic();
+                } else {
+                    document.body.classList.remove('starry-bg');
+                    document.body.style.backgroundColor = this.dataset.color;
+                    localStorage.setItem('an_bg_color', this.dataset.color);
+                    localStorage.setItem('an_bg_mode', 'color');
+                    stopMeteors(); stopStarMusic();
+                }
+                refreshColorActive();
+            });
+        });
+        
+        menuBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('active'); });
+        overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('active'); });
+        closeBtn.addEventListener('click', () => overlay.classList.remove('active'));
+        
+        fontSizeSlider.addEventListener('input', e => {
+            counterElement.style.fontSize = `${e.target.value}vw`;
+            localStorage.setItem('an_font_size', e.target.value);
+        });
+        soundToggle.addEventListener('click', () => {
+            clickSoundEnabled = !clickSoundEnabled;
+            soundToggle.classList.toggle('active');
+            localStorage.setItem('an_sound', clickSoundEnabled);
+            if (clickSoundEnabled) playMuyuSound();
+        });
+        vibrationToggleEl.addEventListener('click', () => {
+            vibrationEnabled = !vibrationEnabled;
+            vibrationToggleEl.classList.toggle('active');
+            localStorage.setItem('an_vibration', vibrationEnabled);
+            if (vibrationEnabled && navigator.vibrate) navigator.vibrate(20);
+        });
+        
+        refreshColorActive();
+        
+        if (unlockedAchievements.has(42)) {
+            const so = document.getElementById('star-bg-option');
+            if (so) so.style.display = 'flex';
+        }
+        
+        window.addEventListener('resize', () => {
+            if (document.body.classList.contains('starry-bg')) generateStars();
+        });
+        
+        if (document.body.classList.contains('starry-bg')) {
+            generateStars(); startMeteors();
+        }
+        
+        window.addEventListener('beforeunload', () => {
+            stopCosmicTransition(false);
+            stopMeteors();
+            if (starMusicAudio) starMusicAudio.pause();
+        });
+    </script>
+</body>
+</html>
